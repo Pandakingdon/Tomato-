@@ -1,0 +1,252 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: #060609;
+  color: #ffffff;
+  font-family: 'Inter', sans-serif;
+  overflow-x: hidden;
+}
+
+/* Fullscreen fixed 3D canvas behind content */
+#bg-canvas {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: -1;
+}
+
+/* Navbar */
+.navbar {
+  position: fixed;
+  top: 0;
+  width: 100%;
+  padding: 20px 6%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: linear-gradient(to bottom, rgba(6, 6, 9, 0.85), transparent);
+  backdrop-filter: blur(6px);
+  z-index: 100;
+}
+
+.logo {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 1.4rem;
+  font-weight: 800;
+  letter-spacing: 3px;
+}
+
+.logo span {
+  color: #ff3b30;
+}
+
+.navbar nav a {
+  color: #b8b8c7;
+  text-decoration: none;
+  margin-left: 24px;
+  font-size: 0.9rem;
+  letter-spacing: 1px;
+  transition: color 0.3s;
+}
+
+.navbar nav a:hover {
+  color: #ff3b30;
+}
+
+/* Hero Section */
+.hero {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0 6% 11vh;
+  position: relative;
+}
+
+.hero-content {
+  max-width: 650px;
+}
+
+.eyebrow {
+  color: #ff3b30;
+  font-size: 0.8rem;
+  letter-spacing: 4px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.glitch-title {
+  font-family: 'Orbitron', sans-serif;
+  font-size: clamp(3rem, 9vw, 6.5rem);
+  font-weight: 800;
+  letter-spacing: 6px;
+  line-height: 1;
+  text-shadow: 0 0 35px rgba(255, 59, 48, 0.45);
+}
+
+.subtitle {
+  margin-top: 18px;
+  color: #c5c5d6;
+  font-size: 1.05rem;
+  line-height: 1.6;
+}
+
+/* Buttons */
+.btn-group {
+  margin-top: 30px;
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.btn {
+  padding: 14px 30px;
+  border-radius: 50px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  border: none;
+}
+
+.btn.primary {
+  background: linear-gradient(135deg, #ff3b30, #ff6b2b);
+  color: #fff;
+  box-shadow: 0 0 25px rgba(255, 59, 48, 0.5);
+}
+
+.btn.primary:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 0 40px rgba(255, 59, 48, 0.85);
+}
+
+.btn.secondary {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(10px);
+}
+
+.btn.secondary:hover {
+  border-color: #ff3b30;
+  background: rgba(255, 59, 48, 0.15);
+}
+
+.scroll-hint {
+  position: absolute;
+  bottom: 24px;
+  right: 6%;
+  font-size: 0.75rem;
+  letter-spacing: 3px;
+  color: #7d7d92;
+}
+
+/* Content Sections */
+.section {
+  padding: 110px 6%;
+  position: relative;
+}
+
+.section-title {
+  font-family: 'Orbitron', sans-serif;
+  font-size: clamp(1.8rem, 4vw, 2.8rem);
+  margin-bottom: 45px;
+  letter-spacing: 2px;
+}
+
+.section-title span {
+  color: #ff3b30;
+}
+
+.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 24px;
+}
+
+.glass-card {
+  background: rgba(14, 14, 22, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 18px;
+  padding: 32px;
+  backdrop-filter: blur(14px);
+  transition: transform 0.35s ease, border-color 0.35s ease;
+}
+
+.glass-card:hover {
+  transform: translateY(-8px);
+  border-color: #ff3b30;
+}
+
+.glass-card .tag {
+  color: #ff3b30;
+  font-size: 0.75rem;
+  letter-spacing: 2px;
+  font-weight: 600;
+}
+
+.glass-card h3 {
+  font-family: 'Orbitron', sans-serif;
+  margin: 14px 0 10px;
+  font-size: 1.3rem;
+}
+
+.glass-card p {
+  color: #b4b4c6;
+  line-height: 1.6;
+  font-size: 0.95rem;
+}
+
+/* Pills */
+.pill-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.pill {
+  padding: 12px 24px;
+  border-radius: 30px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 59, 48, 0.35);
+  font-size: 0.9rem;
+  letter-spacing: 1px;
+}
+
+/* Footer */
+.footer {
+  text-align: center;
+  padding: 100px 6% 50px;
+  background: linear-gradient(to top, #040406, transparent);
+}
+
+.footer h2 {
+  font-family: 'Orbitron', sans-serif;
+  font-size: clamp(1.5rem, 3.5vw, 2.4rem);
+  margin-bottom: 14px;
+}
+
+.footer p {
+  color: #9e9eb3;
+  margin-bottom: 28px;
+}
+
+.copyright {
+  margin-top: 60px !important;
+  font-size: 0.75rem;
+  letter-spacing: 2px;
+  color: #5d5d70 !important;
+}
