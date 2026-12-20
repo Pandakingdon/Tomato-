@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Infinite Mix Streamer</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --panel: #0d0f14;
+      --border: #202534;
+      --text: #f3f5fa;
+      --muted: #9aa3b8;
+      --accent: #ff2e63;
+      --glow: rgba(255, 46, 99, 0.35);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      padding: 18px;
+    }
+    .frame {
+      width: min(360px, 92vw);
+      aspect-ratio: 9 / 16;
+      border-radius: 22px;
+      border: 2px solid var(--border);
+      background: radial-gradient(circle at 50% 35%, #1c1026 0%, #090a0f 65%, #000 100%);
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 0 36px var(--glow);
+      transition: transform 90ms ease-out;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+    }
+    .anime-stage {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      position: relative;
+      z-index: 1;
+      transform-origin: center bottom;
+      transition: transform 80ms ease-out;
+    }
+    .anime-svg {
+      width: 88%;
+      height: auto;
+      filter: drop-shadow(0 0 18px rgba(255, 46, 99, 0.5));
+    }
+    .hud {
+      width: min(520px, 95vw);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .track {
+      font-weight: 600;
+      font-size: 0.98rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .meta { font-size: 0.82rem; color: var(--muted); }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; }
+    button, label.btn {
+      background: #171b26;
+      color: var(--text);
+      border: 1px solid #2b3246;
+      border-radius: 10px;
+      padding: 9px 13px;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    input[type="text"] {
+      width: 100%;
+      background: #07080c;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.85rem;
+    }
+    details summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
+    .settings { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="frame" id="frame">
+    <!-- Built-in stylized anime girl placeholder -->
+    <div class="anime-stage" id="animeStage">
+      <svg class="anime-svg" viewBox="0 0 320 460" xmlns="http://www.w3.org/2000/svg" aria-label="Anime character">
+        <defs>
+          <linearGradient id="hairGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#3b2f63" />
+            <stop offset="100%" stop-color="#141129" />
+          </linearGradient>
+          <linearGradient id="jacketGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#9cb4ff" />
+            <stop offset="100%" stop-color="#5a6da8" />
+          </linearGradient>
+          <linearGradient id="neonGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#ff2e63" />
+            <stop offset="100%" stop-color="#00f0ff" />
+          </linearGradient>
+        </defs>
+        <!-- Back Hair -->
+        <path d="M88 118 C66 190 58 265 76 330 C110 315 128 280 132 240 L188 240 C192 280 210 315 244 330 C262 265 254 190 232 118 Z" fill="url(#hairGrad)" />
+        <!-- Shoulders / Jacket -->
+        <path d="M72 460 L82 325 C92 275 122 252 160 252 C198 252 228 275 238 325 L248 460 Z" fill="url(#jacketGrad)" />
+        <!-- Inner Shirt -->
+        <path d="M132 268 L188 268 L198 460 L122 460 Z" fill="#171923" />
+        <!-- Red Tie / Ribbon -->
+        <path d="M154 275 L166 275 L172 345 L160 365 L148 345 Z" fill="#ff2e63" />
+        <!-- Fur Collar -->
+        <ellipse cx="160" cy="256" rx="56" ry="20" fill="#eef2ff" opacity="0.92" />
+        <!-- Neck -->
+        <rect x="146" y="216" width="28" height="40" rx="10" fill="#ffe1d2" />
+        <!-- Face -->
+        <path d="M108 148 C108 106 130 88 160 88 C190 88 212 106 212 148 C212 192 184 226 160 226 C136 226 108 192 108 148 Z" fill="#ffe8dc" />
+        <!-- Blush -->
+        <ellipse cx="128" cy="176" rx="11" ry="5" fill="#ff6b9d" opacity="0.35" />
+        <ellipse cx="192" cy="176" rx="11" ry="5" fill="#ff6b9d" opacity="0.35" />
+        <!-- Eyes (Happy closed/semi-glow anime vibe) -->
+        <path d="M123 158 Q135 148 147 158" stroke="#1e1936" stroke-width="5" stroke-linecap="round" fill="none" />
+        <path d="M173 158 Q185 148 197 158" stroke="#1e1936" stroke-width="5" stroke-linecap="round" fill="none" />
+        <!-- Smile -->
+        <path d="M151 190 Q160 198 169 190" stroke="#c85a7c" stroke-width="3.2" stroke-linecap="round" fill="none" />
+        <!-- Bangs -->
+        <path d="M98 146 C100 84 128 60 160 60 C192 60 220 84 222 146 C206 122 196 112 186 108 C184 128 176 142 168 148 C164 128 158 114 152 106 C146 128 136 140 124 146 C118 128 112 122 98 146 Z" fill="url(#hairGrad)" />
+        <!-- Headphones -->
+        <path d="M96 142 C96 76 224 76 224 142" stroke="#1e2230" stroke-width="10" fill="none" />
+        <rect x="82" y="132" width="24" height="46" rx="10" fill="#171b26" stroke="url(#neonGrad)" stroke-width="3" />
+        <rect x="214" y="132" width="24" height="46" rx="10" fill="#171b26" stroke="url(#neonGrad)" stroke-width="3" />
+        <!-- Neon Glow Bars -->
+        <rect x="115" y="425" width="90" height="5" rx="2.5" fill="url(#neonGrad)" />
+      </svg>
+    </div>
+    <img id="avatar" alt="Uploaded anime wallpaper" />
+  </div>
+
+  <div class="hud">
+    <div class="track" id="trackTitle">Ready — Random Mix</div>
+    <div class="meta" id="trackMeta">Tap Play to start shuffling</div>
+
+    <div class="row">
+      <button class="primary" id="playBtn">Play</button>
+      <button id="nextBtn">Next</button>
+      <label class="btn">Pic <input type="file" id="picInput" accept="image/*" hidden /></label>
+      <label class="btn">Song <input type="file" id="songInput" accept="audio/*" hidden /></label>
+      <button id="resetPicBtn">Default Girl</button>
+    </div>
+
+    <details>
+      <summary>API & Custom Stream Settings</summary>
+      <div class="settings">
+        <input type="text" id="apiInput" value="https://saavn.sumit.co" placeholder="API base URL" />
+        <input type="text" id="directUrlInput" placeholder="Optional direct/Catbox audio URL" />
+        <div class="row">
+          <button id="saveApiBtn">Save & Refill Queue</button>
+          <button id="loadUrlBtn">Load URL</button>
+        </div>
+      </div>
+    </details>
+  </div>
+
+  <audio id="audio" crossorigin="anonymous"></audio>
+
+  <script>
+    const MIX_SONGS = [
+      "Kesariya", "Blinding Lights", "Tum Hi Ho", "Starboy",
+      "Chaleya", "As It Was", "Apna Bana Le", "Cruel Summer",
+      "Raataan Lambiyan", "Levitating", "Heeriye", "Heat Waves"
+    ];
+
+    const audio = document.getElementById("audio");
+    const frame = document.getElementById("frame");
+    const animeStage = document.getElementById("animeStage");
+    const avatar = document.getElementById("avatar");
+    const trackTitle = document.getElementById("trackTitle");
+    const trackMeta = document.getElementById("trackMeta");
+    const apiInput = document.getElementById("apiInput");
+
+    let bag = [];
+    let queue = [];
+    let audioCtx, analyser, dataArray;
+
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function nextQuery() {
+      if (bag.length === 0) bag = shuffle(MIX_SONGS);
+      return bag.pop();
+    }
+
+    async function fetchTrackFromApi() {
+      const base = apiInput.value.trim().replace(/\/+$/, "");
+      const q = nextQuery();
+      const url = `${base}/api/search/songs?query=${encodeURIComponent(q)}&limit=1`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("API error");
+      const json = await res.json();
+      const song = json?.data?.results?.[0];
+      const downloads = song?.downloadUrl || [];
+      const streamUrl = downloads[downloads.length - 1]?.url || downloads[0]?.url;
+      if (!streamUrl) throw new Error("No stream URL");
+      return {
+        title: song.name || q,
+        artist: song.primaryArtists || "Mix",
+        url: streamUrl
+      };
+    }
+
+    async function refillQueue(minSize = 4) {
+      while (queue.length < minSize) {
+        try {
+          queue.push(await fetchTrackFromApi());
+        } catch {
+          break;
+        }
+      }
+    }
+
+    function setupBeatPulse() {
+      if (audioCtx) return;
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new Ctx();
+        const src = audioCtx.createMediaElementSource(audio);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 128;
+        src.connect(analyser);
+        analyser.connect(audioCtx.destination);
+        dataArray = new Uint8Array(analyser.frequencyBinCount);
+      } catch {
+        audioCtx = null;
+      }
+    }
+
+    function animateFrame() {
+      const t = performance.now();
+      let scale = 1;
+      let sway = 0;
+
+      if (analyser && !audio.paused) {
+        analyser.getByteFrequencyData(dataArray);
+        const bass = dataArray.slice(0, 8).reduce((a, b) => a + b, 0) / 8;
+        scale = 1 + (bass / 255) * 0.055;
+        sway = Math.sin(t / 240) * ((bass / 255) * 3.5);
+      } else if (!audio.paused) {
+        scale = 1 + Math.sin(t / 180) * 0.02;
+        sway = Math.sin(t / 320) * 2.2;
+      } else {
+        sway = Math.sin(t / 900) * 0.8;
+      }
+
+      frame.style.transform = `scale(${scale.toFixed(3)})`;
+      animeStage.style.transform = `translateY(${((scale - 1) * -45).toFixed(1)}px) rotate(${sway.toFixed(2)}deg)`;
+      requestAnimationFrame(animateFrame);
+    }
+
+    async function playNext() {
+      await refillQueue(3);
+      const item = queue.shift();
+      if (!item || !item.url) {
+        trackMeta.textContent = "API stream unavailable — try your own API URL or upload a song.";
+        return;
+      }
+      audio.src = item.url;
+      trackTitle.textContent = item.title;
+      trackMeta.textContent = `${item.artist} • Random Mix`;
+      setupBeatPulse();
+      if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume();
+      await audio.play().catch(() => {});
+      refillQueue(4);
+    }
+
+    document.getElementById("playBtn").addEventListener("click", async () => {
+      if (!audio.src) {
+        await playNext();
+      } else if (audio.paused) {
+        if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume();
+        await audio.play().catch(() => {});
+      } else {
+        audio.pause();
+      }
+      document.getElementById("playBtn").textContent = audio.paused ? "Play" : "Pause";
+    });
+
+    document.getElementById("nextBtn").addEventListener("click", () => {
+      playNext();
+      document.getElementById("playBtn").textContent = "Pause";
+    });
+
+    document.getElementById("saveApiBtn").addEventListener("click", async () => {
+      queue = [];
+      await refillQueue(4);
+      trackMeta.textContent = "Queue refilled with updated API URL.";
+    });
+
+    document.getElementById("loadUrlBtn").addEventListener("click", async () => {
+      const val = document.getElementById("directUrlInput").value.trim();
+      if (!val) return;
+      audio.src = val;
+      trackTitle.textContent = "Custom Stream";
+      trackMeta.textContent = "Direct / external audio URL";
+      setupBeatPulse();
+      await audio.play().catch(() => {});
+    });
+
+    document.getElementById("picInput").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      avatar.src = URL.createObjectURL(file);
+      avatar.style.display = "block";
+      animeStage.style.display = "none";
+    });
+
+    document.getElementById("resetPicBtn").addEventListener("click", () => {
+      avatar.style.display = "none";
+      animeStage.style.display = "flex";
+    });
+
+    document.getElementById("songInput").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      audio.src = URL.createObjectURL(file);
+      trackTitle.textContent = file.name;
+      trackMeta.textContent = "Local device file";
+      setupBeatPulse();
+      await audio.play().catch(() => {});
+    });
+
+    audio.addEventListener("ended", playNext);
+    animateFrame();
+  </script>
+</body>
+</html>
