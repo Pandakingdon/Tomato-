@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ANIME WAVE — Hyper FX Player</title>
+  <style>
+    :root {
+      --accent: #ff2e88;
+      --accent2: #00f0ff;
+      --glass: rgba(10, 10, 18, 0.56);
+      --border: rgba(255, 255, 255, 0.16);
+      --text: #ffffff;
+      --muted: rgba(255, 255, 255, 0.72);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #040407;
+      color: var(--text);
+    }
+
+    /* Fullscreen video stage */
+    .stage {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      background: #040407;
+    }
+
+    .bg-video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0;
+      transform: scale(1.06);
+      transition: opacity 0.9s ease;
+      filter: contrast(1.12) saturate(1.24) brightness(0.84);
+      will-change: opacity, transform;
+    }
+
+    .bg-video.active {
+      opacity: 1;
+      animation: kenBurns 16s ease-in-out infinite alternate;
+    }
+
+    @keyframes kenBurns {
+      0% { transform: scale(1.01) translate(0, 0); }
+      50% { transform: scale(1.07) translate(-0.8%, 0.6%); }
+      100% { transform: scale(1.03) translate(0.8%, -0.6%); }
+    }
+
+    /* Subtle shake on lightning / drop */
+    .stage.shake {
+      animation: camShake 0.34s cubic-bezier(.36,.07,.19,.97) both;
+    }
+
+    @keyframes camShake {
+      10%, 90% { transform: translate3d(-2px, 1px, 0) scale(1.01); }
+      20%, 80% { transform: translate3d(3px, -2px, 0) scale(1.015); }
+      30%, 50%, 70% { transform: translate3d(-4px, 2px, 0) scale(1.01); }
+      40%, 60% { transform: translate3d(4px, -1px, 0) scale(1.01); }
+    }
+
+    /* Automatic anime aura / lighting */
+    .lighting-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 18% 18%, var(--accent), transparent 46%),
+        radial-gradient(circle at 82% 78%, var(--accent2), transparent 46%);
+      mix-blend-mode: screen;
+      opacity: 0.3;
+      animation: pulseGlow 5.5s ease-in-out infinite alternate;
+      z-index: 2;
+    }
+
+    @keyframes pulseGlow {
+      0% { opacity: 0.2; filter: hue-rotate(0deg); }
+      100% { opacity: 0.42; filter: hue-rotate(38deg); }
+    }
+
+    /* Anime manga speed lines overlay */
+    .speed-lines {
+      position: fixed;
+      inset: -15%;
+      pointer-events: none;
+      z-index: 3;
+      opacity: 0;
+      background: repeating-conic-gradient(
+        from 0deg,
+        rgba(255,255,255,0.22) 0deg 1.1deg,
+        transparent 1.1deg 7.5deg
+      );
+      -webkit-mask-image: radial-gradient(circle, transparent 34%, black 72%);
+      mask-image: radial-gradient(circle, transparent 34%, black 72%);
+      mix-blend-mode: screen;
+    }
+
+    .speed-lines.burst {
+      animation: speedBurst 0.68s ease-out;
+    }
+
+    @keyframes speedBurst {
+      0% { opacity: 0; transform: scale(1.25) rotate(0deg); }
+      25% { opacity: 0.65; }
+      100% { opacity: 0; transform: scale(0.96) rotate(12deg); }
+    }
+
+    /* Vignette + scanlines */
+    .vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at center, transparent 40%, rgba(0, 0, 0, 0.76) 100%),
+        repeating-linear-gradient(
+          0deg,
+          rgba(255, 255, 255, 0.015) 0px,
+          rgba(255, 255, 255, 0.015) 1px,
+          transparent 1px,
+          transparent 3px
+        );
+      z-index: 4;
+    }
+
+    /* Lightning screen flash */
+    .lightning-flash {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(135deg, #ffffff, var(--accent2));
+      opacity: 0;
+      z-index: 5;
+      mix-blend-mode: overlay;
+    }
+
+    .lightning-flash.flash {
+      animation: flashBang 0.45s ease-out;
+    }
+
+    @keyframes flashBang {
+      0% { opacity: 0; }
+      14% { opacity: 0.72; }
+      28% { opacity: 0.08; }
+      42% { opacity: 0.5; }
+      100% { opacity: 0; }
+    }
+
+    /* Canvas for sakura petals, embers, and jagged lightning bolts */
+    #fxCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    /* Minimal top HUD */
+    .top-hud {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 12;
+      pointer-events: none;
+    }
+
+    .badge {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 40%, transparent);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent);
+      animation: blink 1.2s infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.75); }
+    }
+
+    /* Compact bottom glass player with animated neon border */
+    .player-dock {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 12px 14px 10px;
+      border-radius: 18px;
+      background: var(--glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      box-shadow:
+        0 12px 40px rgba(0, 0, 0, 0.62),
+        0 0 22px color-mix(in srgb, var(--accent2) 22%, transparent);
+      z-index: 15;
+      overflow: hidden;
+    }
+
+    .player-dock::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 18px;
+      padding: 1.5px;
+      background: linear-gradient(90deg, var(--accent), transparent, var(--accent2), var(--accent));
+      background-size: 260% 100%;
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      animation: neonSlide 4.5s linear infinite;
+      pointer-events: none;
+    }
+
+    @keyframes neonSlide {
+      0% { background-position: 0% 50%; }
+      100% { background-position: 260% 50%; }
+    }
+
+    .player-dock.playing {
+      animation: dockBreath 2.4s ease-in-out infinite alternate;
+    }
+
+    @keyframes dockBreath {
+      from { box-shadow: 0 12px 38px rgba(0,0,0,0.6), 0 0 16px color-mix(in srgb, var(--accent) 25%, transparent); }
+      to   { box-shadow: 0 12px 42px rgba(0,0,0,0.65), 0 0 28px color-mix(in srgb, var(--accent2) 40%, transparent); }
+    }
+
+    .track-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .track-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .track-title {
+      font-size: 0.98rem;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-shadow: 0 0 12px color-mix(in srgb, var(--accent2) 40%, transparent);
+    }
+
+    .track-title.glitch {
+      animation: titleSlash 0.42s ease;
+    }
+
+    @keyframes titleSlash {
+      0% { opacity: 0; transform: translateX(-14px) skewX(-16deg); filter: brightness(2); }
+      60% { opacity: 1; transform: translateX(3px) skewX(6deg); }
+      100% { opacity: 1; transform: translateX(0) skewX(0); }
+    }
+
+    .track-artist {
+      font-size: 0.76rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mini-eq {
+      display: flex;
+      align-items: flex-end;
+      gap: 3px;
+      height: 18px;
+      padding-right: 4px;
+    }
+
+    .mini-eq span {
+      width: 3px;
+      height: 4px;
+      background: linear-gradient(to top, var(--accent), var(--accent2));
+      border-radius: 2px;
+      box-shadow: 0 0 8px var(--accent2);
+    }
+
+    .playing .mini-eq span:nth-child(1) { animation: eq 0.52s infinite alternate; }
+    .playing .mini-eq span:nth-child(2) { animation: eq 0.36s 0.14s infinite alternate; }
+    .playing .mini-eq span:nth-child(3) { animation: eq 0.62s 0.28s infinite alternate; }
+    .playing .mini-eq span:nth-child(4) { animation: eq 0.44s 0.08s infinite alternate; }
+
+    @keyframes eq {
+      from { height: 4px; }
+      to { height: 18px; }
+    }
+
+    .progress-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .time {
+      font-size: 0.7rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      min-width: 32px;
+    }
+
+    .time.end { text-align: right; }
+
+    input[type="range"]#seekBar {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.2);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]#seekBar::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 0 12px var(--accent2);
+      cursor: pointer;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    button.ctrl {
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      border-radius: 999px;
+      height: 36px;
+      min-width: 36px;
+      padding: 0 10px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.12s ease, background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    button.ctrl:active { transform: scale(0.9); }
+    button.ctrl:hover { background: rgba(255, 255, 255, 0.18); }
+
+    button.ctrl.active {
+      background: rgba(0, 240, 255, 0.22);
+      border-color: var(--accent2);
+      color: var(--accent2);
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.35);
+    }
+
+    button.ctrl.play-btn {
+      height: 42px;
+      width: 42px;
+      background: linear-gradient(135deg, var(--accent), #ff6b4a);
+      border: none;
+      font-size: 1rem;
+      box-shadow: 0 0 20px color-mix(in srgb, var(--accent) 65%, transparent);
+    }
+
+    /* Slide-up playlist drawer */
+    .playlist-drawer {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: 138px;
+      max-width: 780px;
+      max-height: 52vh;
+      margin: 0 auto;
+      border-radius: 18px;
+      background: rgba(10, 10, 18, 0.86);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transform: translateY(18px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      z-index: 20;
+    }
+
+    .playlist-drawer.open {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .drawer-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+
+    .track-list {
+      overflow-y: auto;
+      padding: 6px;
+    }
+
+    .track-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .track-item:hover { background: rgba(255, 255, 255, 0.08); }
+    .track-item.current {
+      background: linear-gradient(90deg, rgba(255, 46, 136, 0.3), rgba(0, 240, 255, 0.14));
+      border: 1px solid rgba(255, 46, 136, 0.5);
+    }
+
+    .track-item .num { font-size: 0.72rem; color: var(--muted); width: 22px; }
+    .track-item .info { flex: 1; min-width: 0; }
+    .track-item .t { font-size: 0.88rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .track-item .a { font-size: 0.74rem; color: var(--muted); }
+
+    /* One-tap start overlay */
+    .start-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: radial-gradient(circle at center, rgba(22, 8, 34, 0.72), rgba(4, 4, 8, 0.94));
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      text-align: center;
+      padding: 20px;
+      transition: opacity 0.45s ease;
+    }
+
+    .start-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .start-overlay h1 {
+      font-size: 2rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      background: linear-gradient(90deg, #ff2e88, #ffffff, #00f0ff);
+      -webkit-background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 0 18px rgba(255, 46, 136, 0.55));
+    }
+
+    .start-overlay p {
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .start-btn {
+      padding: 14px 36px;
+      border-radius: 999px;
+      border: none;
+      background: linear-gradient(135deg, #ff2e88, #00c8ff);
+      color: #fff;
+      font-size: 0.98rem;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 32px rgba(255, 46, 136, 0.65);
+      animation: btnPulse 1.8s ease-in-out infinite alternate;
+    }
+
+    @keyframes btnPulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.06); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Fullscreen Video Stage -->
+  <div class="stage" id="stage">
+    <video id="vidA" class="bg-video active" muted playsinline preload="auto"></video>
+    <video id="vidB" class="bg-video" muted playsinline preload="auto"></video>
+  </div>
+
+  <!-- Anime Visual Layers -->
+  <div class="lighting-overlay"></div>
+  <div class="speed-lines" id="speedLines"></div>
+  <div class="vignette"></div>
+  <div class="lightning-flash" id="flash"></div>
+  <canvas id="fxCanvas"></canvas>
+
+  <!-- Minimal Top HUD -->
+  <div class="top-hud">
+    <div class="badge"><span class="dot"></span> ANIME WAVE</div>
+    <div class="badge" id="videoCounter">VID 1 / 4</div>
+  </div>
+
+  <!-- Slide-Up Playlist Drawer -->
+  <div class="playlist-drawer" id="drawer">
+    <div class="drawer-head">
+      <span>22 Tracks · Auto-Loop</span>
+      <button class="ctrl" id="closeDrawerBtn" style="height:28px;min-width:28px;padding:0 8px;">✕</button>
+    </div>
+    <div class="track-list" id="trackList"></div>
+  </div>
+
+  <!-- Compact Bottom Glass Controls -->
+  <div class="player-dock" id="playerDock">
+    <div class="track-row">
+      <div class="track-meta">
+        <div class="track-title" id="trackTitle">Old Money</div>
+        <div class="track-artist" id="trackArtist">AP DHILLON · 1 / 22</div>
+      </div>
+      <div class="mini-eq"><span></span><span></span><span></span><span></span></div>
+    </div>
+
+    <div class="progress-wrap">
+      <span class="time" id="curTime">0:00</span>
+      <input type="range" id="seekBar" min="0" max="100" value="0" step="0.1" />
+      <span class="time end" id="durTime">0:00</span>
+    </div>
+
+    <div class="controls">
+      <div class="ctrl-group">
+        <button class="ctrl" id="shuffleBtn" title="Shuffle">⇄</button>
+        <button class="ctrl" id="muteBtn" title="Mute">🔊</button>
+      </div>
+
+      <div class="ctrl-group">
+        <button class="ctrl" id="prevBtn" title="Previous">⏮</button>
+        <button class="ctrl" id="back10Btn" title="Back 10s">-10s</button>
+        <button class="ctrl play-btn" id="playBtn" title="Play / Pause">▶</button>
+        <button class="ctrl" id="fwd10Btn" title="Forward 10s">+10s</button>
+        <button class="ctrl" id="nextBtn" title="Next">⏭</button>
+      </div>
+
+      <div class="ctrl-group">
+        <button class="ctrl" id="listBtn" title="Playlist">☰</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- One-Tap Autoplay Unlock Overlay -->
+  <div class="start-overlay" id="startOverlay">
+    <h1>Anime Wave</h1>
+    <p>Fullscreen Video Loop · Lightning FX · Sakura · 22 Tracks</p>
+    <button class="start-btn" id="startBtn">Tap to Play</button>
+  </div>
+
+  <audio id="audio" preload="metadata"></audio>
+
+  <script>
+    const VIDEOS = [
+      "https://files.catbox.moe/mvf87z.webm",
+      "https://files.catbox.moe/3gjq39.mp4",
+      "https://files.catbox.moe/zrhl67.mp4",
+      "https://files.catbox.moe/exf7gl.mp4"
+    ];
+
+    const TRACKS = [
+      { artist: "AP DHILLON", title: "Old Money", url: "https://files.catbox.moe/aldgtm.mp3" },
+      { artist: "AP DHILLON", title: "STFU", url: "https://files.catbox.moe/dhzf9q.mp3" },
+      { artist: "AP DHILLON", title: "Thodi Si Daaru", url: "https://files.catbox.moe/hq9api.mp3" },
+      { artist: "Cheema Y", title: "Farzi", url: "https://files.catbox.moe/mh0udd.mp3" },
+      { artist: "Diljit Dosanjh", title: "Born to Shine", url: "https://files.catbox.moe/mms402.mp3" },
+      { artist: "Guru Randhawa", title: "DOPAMINE", url: "https://files.catbox.moe/w1rs6h.mp3" },
+      { artist: "Karan Aujla", title: "52 Bars", url: "https://files.catbox.moe/1ds3pt.mp3" },
+      { artist: "Karan Aujla", title: "ANTIDOTE", url: "https://files.catbox.moe/670knf.mp3" },
+      { artist: "Karan Aujla", title: "Boyfriend", url: "https://files.catbox.moe/5ty4wv.mp3" },
+      { artist: "Karan Aujla", title: "Courtside", url: "https://files.catbox.moe/d5dreu.mp3" },
+      { artist: "Karan Aujla", title: "For A Reason", url: "https://files.catbox.moe/79o2jy.mp3" },
+      { artist: "Karan Aujla", title: "MF Gabhru!", url: "https://files.catbox.moe/hkny6g.mp3" },
+      { artist: "Karan Aujla", title: "Sifar Safar", url: "https://files.catbox.moe/86ezs8.mp3" },
+      { artist: "Karan Aujla", title: "Wavy", url: "https://files.catbox.moe/ebqayh.mp3" },
+      { artist: "Mankirt Aulakh", title: "Badnam", url: "https://files.catbox.moe/kuivh1.mp3" },
+      { artist: "SHUBH", title: "MVP", url: "https://files.catbox.moe/u6h1z8.mp3" },
+      { artist: "SHUBH", title: "No Love", url: "https://files.catbox.moe/po1l9x.mp3" },
+      { artist: "SHUBH", title: "One Love", url: "https://files.catbox.moe/u3ee09.mp3" },
+      { artist: "SHUBH", title: "Supreme", url: "https://files.catbox.moe/ka4cey.mp3" },
+      { artist: "SHUBH", title: "You and Me", url: "https://files.catbox.moe/pxybnt.mp3" },
+      { artist: "Sidhu Moose Wala", title: "Barota", url: "https://files.catbox.moe/2i7qlo.mp3" },
+      { artist: "Talwiinder", title: "Khayaal", url: "https://files.catbox.moe/1qkjp2.mp3" }
+    ];
+
+    const ANIME_PALETTES = [
+      ["#ff2e88", "#00f0ff"],
+      ["#8a2be2", "#00ffc8"],
+      ["#ff5e00", "#ff0055"],
+      ["#00b3ff", "#7b2dff"],
+      ["#ff1e56", "#ffac41"]
+    ];
+
+    let trackIndex = 0;
+    let videoIndex = 0;
+    let activeVidSlot = 0;
+    let isShuffle = false;
+    let paletteIndex = 0;
+    let activeBolts = [];
+
+    const stage = document.getElementById("stage");
+    const audio = document.getElementById("audio");
+    const vidA = document.getElementById("vidA");
+    const vidB = document.getElementById("vidB");
+    const flashEl = document.getElementById("flash");
+    const speedLinesEl = document.getElementById("speedLines");
+    const dock = document.getElementById("playerDock");
+    const videoCounter = document.getElementById("videoCounter");
+    const trackTitle = document.getElementById("trackTitle");
+    const trackArtist = document.getElementById("trackArtist");
+    const curTime = document.getElementById("curTime");
+    const durTime = document.getElementById("durTime");
+    const seekBar = document.getElementById("seekBar");
+    const playBtn = document.getElementById("playBtn");
+    const shuffleBtn = document.getElementById("shuffleBtn");
+    const muteBtn = document.getElementById("muteBtn");
+    const drawer = document.getElementById("drawer");
+    const trackListEl = document.getElementById("trackList");
+    const startOverlay = document.getElementById("startOverlay");
+
+    function formatTime(sec) {
+      if (!isFinite(sec) || sec < 0) return "0:00";
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${s.toString().padStart(2, "0")}`;
+    }
+
+    function applyPalette(idx) {
+      const [c1, c2] = ANIME_PALETTES[idx % ANIME_PALETTES.length];
+      document.documentElement.style.setProperty("--accent", c1);
+      document.documentElement.style.setProperty("--accent2", c2);
+    }
+
+    function spawnLightningBolt() {
+      const startX = Math.random() * canvas.width;
+      const pts = [{ x: startX, y: 0 }];
+      let x = startX;
+      let y = 0;
+      const steps = 9 + Math.floor(Math.random() * 5);
+      for (let i = 0; i < steps; i++) {
+        x += (Math.random() - 0.5) * 90;
+        y += canvas.height / steps;
+        pts.push({ x, y });
+      }
+      activeBolts.push({ pts, life: 1.0 });
+    }
+
+    function triggerAnimeDrop() {
+      flashEl.classList.remove("flash");
+      speedLinesEl.classList.remove("burst");
+      stage.classList.remove("shake");
+      void flashEl.offsetWidth;
+      flashEl.classList.add("flash");
+      speedLinesEl.classList.add("burst");
+      stage.classList.add("shake");
+      spawnLightningBolt();
+      if (Math.random() > 0.4) spawnLightningBolt();
+    }
+
+    function loadVideo(idx) {
+      videoIndex = (idx + VIDEOS.length) % VIDEOS.length;
+      const incoming = activeVidSlot === 0 ? vidB : vidA;
+      const outgoing = activeVidSlot === 0 ? vidA : vidB;
+
+      incoming.src = VIDEOS[videoIndex];
+      incoming.load();
+      incoming.oncanplay = () => {
+        incoming.play().catch(() => {});
+        incoming.classList.add("active");
+        outgoing.classList.remove("active");
+        activeVidSlot = activeVidSlot === 0 ? 1 : 0;
+        videoCounter.textContent = `VID ${videoIndex + 1} / ${VIDEOS.length}`;
+        paletteIndex = (paletteIndex + 1) % ANIME_PALETTES.length;
+        applyPalette(paletteIndex);
+        triggerAnimeDrop();
+      };
+      incoming.onended = () => loadVideo(videoIndex + 1);
+      incoming.onerror = () => loadVideo(videoIndex + 1);
+    }
+
+    function initVideos() {
+      vidA.src = VIDEOS[0];
+      vidA.onended = () => loadVideo(videoIndex + 1);
+      vidA.onerror = () => loadVideo(videoIndex + 1);
+      vidA.play().catch(() => {});
+      videoCounter.textContent = `VID 1 / ${VIDEOS.length}`;
+    }
+
+    setInterval(() => {
+      if (Math.random() < 0.45) {
+        triggerAnimeDrop();
+      }
+    }, 6200);
+
+    function renderList() {
+      trackListEl.innerHTML = "";
+      TRACKS.forEach((t, i) => {
+        const div = document.createElement("div");
+        div.className = "track-item" + (i === trackIndex ? " current" : "");
+        div.innerHTML = `
+          <span class="num">${i + 1}</span>
+          <div class="info">
+            <div class="t">${t.title}</div>
+            <div class="a">${t.artist}</div>
+          </div>
+          <span>${i === trackIndex ? "♪" : ""}</span>
+        `;
+        div.onclick = () => {
+          loadTrack(i, true);
+          drawer.classList.remove("open");
+        };
+        trackListEl.appendChild(div);
+      });
+    }
+
+    function loadTrack(idx, autoPlay = true) {
+      trackIndex = (idx + TRACKS.length) % TRACKS.length;
+      const t = TRACKS[trackIndex];
+      audio.src = t.url;
+
+      trackTitle.classList.remove("glitch");
+      void trackTitle.offsetWidth;
+      trackTitle.textContent = t.title;
+      trackTitle.classList.add("glitch");
+      trackArtist.textContent = `${t.artist} · ${trackIndex + 1} / ${TRACKS.length}`;
+      renderList();
+
+      if (autoPlay) {
+        audio.play().catch(() => {});
+        triggerAnimeDrop();
+      }
+
+      if ("mediaSession" in navigator) {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: t.title,
+          artist: t.artist,
+          album: "Anime Wave"
+        });
+      }
+    }
+
+    function nextTrack() {
+      if (isShuffle && TRACKS.length > 1) {
+        let r = trackIndex;
+        while (r === trackIndex) r = Math.floor(Math.random() * TRACKS.length);
+        loadTrack(r, true);
+      } else {
+        loadTrack(trackIndex + 1, true);
+      }
+      paletteIndex = (paletteIndex + 1) % ANIME_PALETTES.length;
+      applyPalette(paletteIndex);
+    }
+
+    function prevTrack() {
+      if (audio.currentTime > 4) audio.currentTime = 0;
+      else loadTrack(trackIndex - 1, true);
+    }
+
+    document.getElementById("startBtn").onclick = () => {
+      startOverlay.classList.add("hidden");
+      initVideos();
+      audio.play().catch(() => {});
+      triggerAnimeDrop();
+    };
+
+    playBtn.onclick = () => audio.paused ? audio.play().catch(() => {}) : audio.pause();
+    document.getElementById("nextBtn").onclick = nextTrack;
+    document.getElementById("prevBtn").onclick = prevTrack;
+    document.getElementById("back10Btn").onclick = () => audio.currentTime = Math.max(0, audio.currentTime - 10);
+    document.getElementById("fwd10Btn").onclick = () => audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 10);
+
+    shuffleBtn.onclick = () => {
+      isShuffle = !isShuffle;
+      shuffleBtn.classList.toggle("active", isShuffle);
+    };
+
+    muteBtn.onclick = () => {
+      audio.muted = !audio.muted;
+      muteBtn.textContent = audio.muted ? "🔇" : "🔊";
+    };
+
+    document.getElementById("listBtn").onclick = () => drawer.classList.toggle("open");
+    document.getElementById("closeDrawerBtn").onclick = () => drawer.classList.remove("open");
+
+    seekBar.addEventListener("input", () => {
+      if (isFinite(audio.duration)) audio.currentTime = (seekBar.value / 100) * audio.duration;
+    });
+
+    audio.addEventListener("play", () => {
+      playBtn.textContent = "❚❚";
+      dock.classList.add("playing");
+    });
+
+    audio.addEventListener("pause", () => {
+      playBtn.textContent = "▶";
+      dock.classList.remove("playing");
+    });
+
+    audio.addEventListener("timeupdate", () => {
+      curTime.textContent = formatTime(audio.currentTime);
+      durTime.textContent = formatTime(audio.duration);
+      if (isFinite(audio.duration) && audio.duration > 0) {
+        seekBar.value = (audio.currentTime / audio.duration) * 100;
+      }
+    });
+
+    audio.addEventListener("ended", nextTrack);
+    audio.addEventListener("error", () => setTimeout(nextTrack, 800));
+
+    if ("mediaSession" in navigator) {
+      navigator.mediaSession.setActionHandler("play", () => audio.play());
+      navigator.mediaSession.setActionHandler("pause", () => audio.pause());
+      navigator.mediaSession.setActionHandler("previoustrack", prevTrack);
+      navigator.mediaSession.setActionHandler("nexttrack", nextTrack);
+      navigator.mediaSession.setActionHandler("seekbackward", () => audio.currentTime = Math.max(0, audio.currentTime - 10));
+      navigator.mediaSession.setActionHandler("seekforward", () => audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 10));
+    }
+
+    // Canvas FX: Sakura petals + rising energy embers + jagged lightning bolts
+    const canvas = document.getElementById("fxCanvas");
+    const ctx = canvas.getContext("2d");
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    const petals = Array.from({ length: 24 }, () => ({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      size: Math.random() * 6 + 4,
+      vx: Math.random() * 1.1 + 0.3,
+      vy: Math.random() * 1.2 + 0.5,
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * 0.06,
+      alpha: Math.random() * 0.55 + 0.3
+    }));
+
+    const embers = Array.from({ length: 26 }, () => ({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      r: Math.random() * 2.2 + 0.8,
+      vx: (Math.random() - 0.5) * 0.6,
+      vy: -(Math.random() * 1.1 + 0.4),
+      alpha: Math.random() * 0.7 + 0.25
+    }));
+
+    function animateFX() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+      const accent2 = getComputedStyle(document.documentElement).getPropertyValue("--accent2").trim();
+
+      // Sakura petals
+      for (const p of petals) {
+        p.x += p.vx + Math.sin(p.rot) * 0.4;
+        p.y += p.vy;
+        p.rot += p.vrot;
+        if (p.y > canvas.height + 16) { p.y = -12; p.x = Math.random() * canvas.width; }
+        if (p.x > canvas.width + 16) { p.x = -12; }
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = "#ffc0dc";
+        ctx.shadowBlur = 8;
+        ctx.shadowColor = accent;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.size, p.size * 0.52, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Rising neon embers
+      for (const e of embers) {
+        e.x += e.vx;
+        e.y += e.vy;
+        if (e.y < -10) { e.y = canvas.height + 10; e.x = Math.random() * canvas.width; }
+        if (e.x < -10) e.x = canvas.width + 10;
+        if (e.x > canvas.width + 10) e.x = -10;
+
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+        ctx.fillStyle = accent2;
+        ctx.globalAlpha = e.alpha;
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = accent2;
+        ctx.fill();
+      }
+
+      // Jagged lightning bolts
+      activeBolts = activeBolts.filter(b => b.life > 0);
+      for (const b of activeBolts) {
+        ctx.save();
+        ctx.globalAlpha = b.life;
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 3 * b.life;
+        ctx.shadowBlur = 22;
+        ctx.shadowColor = accent2;
+        ctx.beginPath();
+        ctx.moveTo(b.pts[0].x, b.pts[0].y);
+        for (let i = 1; i < b.pts.length; i++) {
+          ctx.lineTo(b.pts[i].x, b.pts[i].y);
+        }
+        ctx.stroke();
+        ctx.restore();
+        b.life -= 0.06;
+      }
+
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(animateFX);
+    }
+    animateFX();
+
+    applyPalette(0);
+    loadTrack(0, false);
+  </script>
+</body>
+</html>
