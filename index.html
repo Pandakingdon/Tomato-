@@ -47,15 +47,9 @@
       animation-iteration-count: infinite;
     }
     @keyframes fallDown {
-      0% {
-        transform: translate3d(0, -10vh, 0) rotate(0deg);
-      }
-      50% {
-        transform: translate3d(var(--drift, 28px), 52vh, 0) rotate(180deg);
-      }
-      100% {
-        transform: translate3d(calc(var(--drift, 28px) * -0.5), 112vh, 0) rotate(360deg);
-      }
+      0% { transform: translate3d(0, -10vh, 0) rotate(0deg); }
+      50% { transform: translate3d(var(--drift, 28px), 52vh, 0) rotate(180deg); }
+      100% { transform: translate3d(calc(var(--drift, 28px) * -0.5), 112vh, 0) rotate(360deg); }
     }
     .frame {
       width: min(350px, 92vw);
@@ -137,18 +131,14 @@
       font-weight: 500;
       cursor: pointer;
     }
-    button:hover, label.btn:hover {
-      background: #ebdcc4;
-    }
+    button:hover, label.btn:hover { background: #ebdcc4; }
     button.primary {
       background: var(--accent);
       color: #fffdf9;
       border-color: var(--accent);
       font-weight: 600;
     }
-    button.primary:hover {
-      background: #c84d6a;
-    }
+    button.primary:hover { background: #c84d6a; }
     input[type="text"] {
       width: 100%;
       background: #fffdf8;
@@ -241,7 +231,7 @@
     </details>
   </div>
 
-  <audio id="audio" crossorigin="anonymous"></audio>
+  <audio id="audio" preload="auto"></audio>
 
   <script>
     const MIX_SONGS = [
@@ -276,3 +266,5 @@
       "Dabya Ni Karde Lofi Mix Bintu Pabra Ndee Kundu",
       "Parindey Sumit Goswami",
       "TORA Sumit Goswami",
+      "Desi Hood Krish Rao",
+      "Baba Ji Vishu Puthi Sapna Choudhary",
