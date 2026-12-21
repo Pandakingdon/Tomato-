@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Sakura Horizon — Music Player</title>
+<style>
+  :root {
+    --pink: #ff9ec4;
+    --peach: #ffbe8f;
+    --gold: #ffd89b;
+    --rose: #e86f99;
+    --bg: #120d17;
+    --glass: rgba(20, 14, 24, 0.72);
+    --border: rgba(255, 200, 218, 0.22);
+    --text: #fff7f9;
+    --muted: rgba(255, 230, 238, 0.68);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  svg.ic {
+    width: 19px;
+    height: 19px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+
+  /* Soft sunset gradient fallback behind video */
+  .bg-fallback {
+    position: fixed;
+    inset: 0;
+    background: linear-gradient(180deg, #1b132b 0%, #4b2342 38%, #b35262 72%, #ffae7d 100%);
+    z-index: 0;
+  }
+
+  /* Fullscreen video layer (Watch / Ambient mode) */
+  .video-stage {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    transition: opacity 0.6s ease;
+  }
+  body.drive-mode .video-stage {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .vid {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity 0.9s ease;
+    will-change: opacity;
+  }
+  .vid.on { opacity: 1; }
+
+  /* Subtle warm sunset tint matching the palette */
+  .sunset-veil {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2;
+    background:
+      linear-gradient(180deg, rgba(24, 15, 34, 0.35) 0%, rgba(255, 140, 150, 0.08) 50%, rgba(16, 10, 20, 0.55) 100%);
+  }
+
+  /* Interactive Japanese Sakura Drive Canvas */
+  #driveCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 3;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.6s ease;
+  }
+  body.drive-mode #driveCanvas {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* Interactive Flying Birds + Falling Petals Canvas */
+  #skyCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 4;
+    pointer-events: none;
+  }
+
+  /* Clean top HUD */
+  .hud {
+    position: fixed;
+    top: calc(14px + env(safe-area-inset-top));
+    left: 14px;
+    right: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 12;
+    pointer-events: none;
+  }
+
+  .pill {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: var(--glass);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--border);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--text);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  }
+
+  .pill .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--pink);
+    box-shadow: 0 0 10px var(--pink);
+  }
+
+  #status {
+    position: fixed;
+    top: calc(56px + env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 14;
+    font-size: 0.72rem;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(20, 14, 24, 0.85);
+    border: 1px solid var(--border);
+    color: var(--peach);
+    opacity: 0;
+    transition: opacity 0.25s ease;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  #status.show { opacity: 1; }
+
+  /* On-screen steering buttons for Drive Mode (mobile-friendly) */
+  .steer-pad {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    bottom: calc(168px + env(safe-area-inset-bottom));
+    max-width: 760px;
+    margin: 0 auto;
+    display: flex;
+    justify-content: space-between;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 0.35s ease, transform 0.35s ease;
+    z-index: 13;
+  }
+  body.drive-mode .steer-pad {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .steer-btn {
+    pointer-events: auto;
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: var(--glass);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: var(--text);
+    display: grid;
+    place-items: center;
+    font-size: 1.25rem;
+    cursor: pointer;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+    user-select: none;
+  }
+  .steer-btn:active {
+    background: rgba(255, 158, 196, 0.32);
+    transform: scale(0.92);
+  }
+
+  /* Aesthetic floating bottom player dock */
+  .dock {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    max-width: 760px;
+    margin: auto;
+    padding: 13px 16px 12px;
+    border-radius: 26px;
+    background: var(--glass);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--border);
+    box-shadow:
+      0 14px 40px rgba(0, 0, 0, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    z-index: 15;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+
+  .disc {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    flex: none;
+    display: grid;
+    place-items: center;
+    background: radial-gradient(circle at 30% 30%, var(--peach), var(--rose) 58%, #35182e 100%);
+    box-shadow: 0 0 16px rgba(255, 158, 196, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+  }
+
+  .disc .hole {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--bg);
+    border: 2px solid rgba(255, 255, 255, 0.65);
+  }
+
+  .playing .disc {
+    animation: slowSpin 7s linear infinite;
+  }
+
+  @keyframes slowSpin {
+    to { transform: rotate(360deg); }
+  }
+
+  .meta { flex: 1; min-width: 0; }
+  #tt {
+    font-size: 0.98rem;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    letter-spacing: 0.01em;
+  }
+  #ta {
+    font-size: 0.74rem;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+  }
+
+  .eq {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 16px;
+    padding-right: 2px;
+  }
+  .eq span {
+    width: 3px;
+    height: 100%;
+    background: linear-gradient(to top, var(--rose), var(--peach));
+    border-radius: 99px;
+    transform: scaleY(0.25);
+    transform-origin: bottom;
+  }
+  .playing .eq span { animation: eq 0.65s ease-in-out infinite alternate; }
+  .playing .eq span:nth-child(2) { animation-duration: 0.45s; }
+  .playing .eq span:nth-child(3) { animation-duration: 0.75s; }
+  .playing .eq span:nth-child(4) { animation-duration: 0.52s; }
+  @keyframes eq { to { transform: scaleY(1); } }
+
+  .pw {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 10px;
+  }
+  .tm {
+    font-size: 0.7rem;
+    color: var(--muted);
+    min-width: 32px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  #seek {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    height: 4px;
+    border-radius: 99px;
+    background: rgba(255, 225, 235, 0.22);
+    outline: none;
+    cursor: pointer;
+  }
+  #seek::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: var(--text);
+    box-shadow: 0 0 10px var(--pink);
+  }
+
+  .ctl {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .g2 {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  button.btn {
+    border: 1px solid rgba(255, 210, 225, 0.16);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text);
+    border-radius: 999px;
+    height: 36px;
+    min-width: 36px;
+    padding: 0 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease, transform 0.12s ease, border-color 0.2s ease;
+  }
+  button.btn:active { transform: scale(0.91); }
+  button.btn.on {
+    background: rgba(255, 158, 196, 0.24);
+    border-color: var(--pink);
+    color: var(--pink);
+  }
+
+  #play {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: none;
+    background: linear-gradient(135deg, var(--pink), var(--peach));
+    color: #24101f;
+    box-shadow: 0 6px 20px rgba(255, 158, 196, 0.42);
+  }
+  #play svg {
+    width: 22px;
+    height: 22px;
+    fill: #24101f;
+    stroke: #24101f;
+  }
+
+  /* Playlist drawer */
+  .list {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(172px + env(safe-area-inset-bottom));
+    max-width: 760px;
+    max-height: 48vh;
+    margin: auto;
+    border-radius: 22px;
+    background: rgba(18, 12, 22, 0.94);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--border);
+    z-index: 20;
+    overflow-y: auto;
+    opacity: 0;
+    transform: translateY(14px);
+    pointer-events: none;
+    transition: opacity 0.22s ease, transform 0.22s ease;
+    padding: 6px;
+  }
+  .list.open {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+
+  .it {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 10px 12px;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  .it:hover { background: rgba(255, 255, 255, 0.06); }
+  .it.cur {
+    background: linear-gradient(90deg, rgba(255, 158, 196, 0.24), rgba(255, 190, 143, 0.08));
+    border: 1px solid rgba(255, 158, 196, 0.35);
+  }
+  .it b { font-size: 0.72rem; color: var(--muted); width: 22px; font-weight: 600; }
+  .it div { min-width: 0; flex: 1; font-size: 0.88rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .it small { display: block; font-size: 0.72rem; font-weight: 400; color: var(--muted); }
+
+  /* Start screen */
+  .start {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: linear-gradient(180deg, #1b132b 0%, #4b2342 48%, #c96b75 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    text-align: center;
+    padding: 24px;
+    transition: opacity 0.45s ease;
+  }
+  .start.h {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .start h1 {
+    font-size: 2rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+  .start p {
+    font-size: 0.88rem;
+    color: var(--muted);
+    max-width: 320px;
+    line-height: 1.5;
+  }
+  .start button {
+    padding: 0 38px;
+    height: 48px;
+    border: none;
+    border-radius: 999px;
+    font-size: 0.92rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #24101f;
+    background: linear-gradient(135deg, var(--pink), var(--peach));
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 4l10 8-10 8zM18 4v16"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 4L9 12l10 8zM6 4v16"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6"/></symbol>
+  <symbol id="i-fwd" viewBox="0 0 24 24"><path d="M12 5V2l5 4-5 4V7a6 6 0 1 0 6 6"/></symbol>
+  <symbol id="i-shuf" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16 8a5 5 0 0 1 0 8M19 5a9 9 0 0 1 0 14"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16 9l6 6M22 9l-6 6"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 17h14M6 17l1.5-5h9L18 17M4 17v2h2v-2M18 17v2h2v-2M7 12l1.5-4h7L17 12"/><circle cx="7.5" cy="14.5" r="0.8"/><circle cx="16.5" cy="14.5" r="0.8"/></symbol>
+</svg>
+
+<div class="bg-fallback"></div>
+<div class="video-stage" id="videoStage">
+  <video id="v0" class="vid on" muted playsinline webkit-playsinline preload="auto"></video>
+  <video id="v1" class="vid" muted playsinline webkit-playsinline preload="auto"></video>
+</div>
+<div class="sunset-veil"></div>
+
+<!-- Interactive Japan Sakura Sunset Drive Canvas -->
+<canvas id="driveCanvas"></canvas>
+
+<!-- Interactive Flying Birds & Sakura Petals Canvas -->
+<canvas id="skyCanvas"></canvas>
+
+<!-- Minimal Top HUD -->
+<div class="hud">
+  <div class="pill"><span class="dot"></span><span>SAKURA HORIZON</span></div>
+  <div class="pill" id="modeBadge">AMBIENT · 1 / 4</div>
+</div>
+<div id="status"></div>
+
+<!-- Mobile Steering Controls (only visible in Drive Mode) -->
+<div class="steer-pad">
+  <div class="steer-btn" id="steerLeft" aria-label="Steer Left">◀</div>
+  <div class="steer-btn" id="steerRight" aria-label="Steer Right">▶</div>
+</div>
+
+<!-- Playlist Drawer -->
+<div class="list" id="list"></div>
+
+<!-- Aesthetic Bottom Player Dock -->
+<div class="dock" id="dock">
+  <div class="row">
+    <div class="disc"><div class="hole"></div></div>
+    <div class="meta">
+      <div id="tt">—</div>
+      <div id="ta">—</div>
+    </div>
+    <div class="eq"><span></span><span></span><span></span><span></span></div>
+  </div>
+
+  <div class="pw">
+    <span class="tm" id="ct">0:00</span>
+    <input type="range" id="seek" min="0" max="1000" value="0">
+    <span class="tm" id="dt" style="text-align:right">0:00</span>
+  </div>
+
+  <div class="ctl">
+    <div class="g2">
+      <button class="btn" id="shuf" title="Shuffle"><svg class="ic"><use href="#i-shuf"/></svg></button>
+      <button class="btn" id="mute" title="Mute"><svg class="ic"><use id="muteUse" href="#i-vol"/></svg></button>
+    </div>
+
+    <div class="g2">
+      <button class="btn" id="prev" title="Previous"><svg class="ic"><use href="#i-prev"/></svg></button>
+      <button class="btn" id="b10" title="Back 10s"><svg class="ic"><use href="#i-back"/></svg></button>
+      <button class="btn" id="play" title="Play / Pause"><svg class="ic"><use id="playUse" href="#i-play"/></svg></button>
+      <button class="btn" id="f10" title="Forward 10s"><svg class="ic"><use href="#i-fwd"/></svg></button>
+      <button class="btn" id="next" title="Next"><svg class="ic"><use href="#i-next"/></svg></button>
+    </div>
+
+    <div class="g2">
+      <button class="btn" id="driveBtn" title="Drive Car Mode">
+        <svg class="ic"><use href="#i-car"/></svg><span>Drive</span>
+      </button>
+      <button class="btn" id="menu" title="Playlist"><svg class="ic"><use href="#i-list"/></svg></button>
+    </div>
+  </div>
+</div>
+
+<!-- Start Overlay -->
+<div class="start" id="start">
+  <h1>Sakura Horizon</h1>
+  <p>Tap anywhere to call the flying birds · Toggle Drive Mode below to cruise a pink sakura sunset road.</p>
+  <button id="go">Start Listening</button>
+</div>
+
+<audio id="au" preload="auto"></audio>
+
+<script>
+"use strict";
+
+const VIDEOS = [
+  "https://files.catbox.moe/mvf87z.webm",
+  "https://files.catbox.moe/3gjq39.mp4",
+  "https://files.catbox.moe/zrhl67.mp4",
+  "https://files.catbox.moe/exf7gl.mp4"
+];
+
+const TRACKS = [
+  ["AP DHILLON","Old Money","aldgtm"],["AP DHILLON","STFU","dhzf9q"],["AP DHILLON","Thodi Si Daaru","hq9api"],
+  ["Cheema Y","Farzi","mh0udd"],["Diljit Dosanjh","Born to Shine","mms402"],["Guru Randhawa","DOPAMINE","w1rs6h"],
+  ["Karan Aujla","52 Bars","1ds3pt"],["Karan Aujla","ANTIDOTE","670knf"],["Karan Aujla","Boyfriend","5ty4wv"],
+  ["Karan Aujla","Courtside","d5dreu"],["Karan Aujla","For A Reason","79o2jy"],["Karan Aujla","MF Gabhru!","hkny6g"],
+  ["Karan Aujla","Sifar Safar","86ezs8"],["Karan Aujla","Wavy","ebqayh"],["Mankirt Aulakh","Badnam","kuivh1"],
+  ["SHUBH","MVP","u6h1z8"],["SHUBH","No Love","po1l9x"],["SHUBH","One Love","u3ee09"],["SHUBH","Supreme","ka4cey"],
+  ["SHUBH","You and Me","pxybnt"],["Sidhu Moose Wala","Barota","2i7qlo"],["Talwiinder","Khayaal","1qkjp2"]
+].map(t => ({ artist: t[0], title: t[1], url: "https://files.catbox.moe/" + t[2] + ".mp3" }));
+
+const $ = id => document.getElementById(id);
+const au = $("au"), vids = [$("v0"), $("v1")], dock = $("dock");
+let ti = 0, vi = 0, slot = 0, shuffle = false, started = false, driveMode = false;
+let vtoken = 0, vfail = 0, afail = 0, statT = 0, pauseOutT = 0, seeking = false;
+
+const fmt = s => !isFinite(s) || s < 0 ? "0:00" : Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+function status(msg, ms = 2000) {
+  const s = $("status");
+  s.textContent = msg;
+  s.classList.add("show");
+  clearTimeout(statT);
+  statT = setTimeout(() => s.classList.remove("show"), ms);
+}
+
+/* =========================================================
+   1. VIDEO BACKGROUND LOOP (Clean, robust, auto-skip on fail)
+   ========================================================= */
+function setSrc(v, i) {
+  const idx = ((i % VIDEOS.length) + VIDEOS.length) % VIDEOS.length;
+  if (v.dataset.i !== String(idx)) {
+    v.dataset.i = idx;
+    v.src = VIDEOS[idx];
+    v.load();
+  }
+}
+
+function updateBadge() {
+  $("modeBadge").textContent = driveMode
+    ? "DRIVE · SAKURA ROAD"
+    : `AMBIENT · ${vi + 1} / ${VIDEOS.length}`;
+}
+
+function showVideo(i) {
+  const tk = ++vtoken;
+  vi = ((i % VIDEOS.length) + VIDEOS.length) % VIDEOS.length;
+  const inc = vids[slot ^ 1], out = vids[slot];
+  let settled = false, slowTimer = 0;
+
+  const cleanup = () => {
+    clearTimeout(slowTimer);
+    inc.removeEventListener("canplay", onReady);
+    inc.removeEventListener("loadeddata", onReady);
+    inc.removeEventListener("error", onFail);
+  };
+
+  const onReady = () => {
+    if (settled || tk !== vtoken) return;
+    settled = true; cleanup(); vfail = 0;
+    clearTimeout(pauseOutT);
+    try { inc.currentTime = 0; } catch (e) {}
+    inc.play().catch(() => {});
+    out.classList.remove("on");
+    inc.classList.add("on");
+    pauseOutT = setTimeout(() => { if (out !== vids[slot]) out.pause(); }, 950);
+    slot ^= 1;
+    updateBadge();
+    setSrc(vids[slot ^ 1], (vi + 1) % VIDEOS.length);
+  };
+
+  const onFail = () => {
+    if (settled || tk !== vtoken) return;
+    settled = true; cleanup(); vfail++;
+    if (vfail < VIDEOS.length * 2) setTimeout(() => { if (tk === vtoken) showVideo(vi + 1); }, 300);
+  };
+
+  setSrc(inc, vi);
+  if (inc.readyState >= 3) { onReady(); return; }
+  inc.addEventListener("canplay", onReady, { once: true });
+  inc.addEventListener("loadeddata", onReady, { once: true });
+  inc.addEventListener("error", onFail, { once: true });
+  slowTimer = setTimeout(onFail, 9000);
+}
+
+vids.forEach(v => {
+  v.addEventListener("ended", () => { if (started && v === vids[slot]) showVideo(vi + 1); });
+  v.addEventListener("error", () => { if (started && v === vids[slot]) showVideo(vi + 1); });
+});
+
+function showVideoFirst() {
+  const v = vids[0];
+  setSrc(v, 0);
+  v.play().catch(() => {});
+  v.addEventListener("error", () => { if (v === vids[slot]) showVideo(1); }, { once: true });
+  setSrc(vids[1], 1);
+  updateBadge();
+}
+
+/* =========================================================
+   2. INTERACTIVE FLYING BIRDS + FALLING SAKURA PETALS
+   ========================================================= */
+const skyCv = $("skyCanvas"), skyCtx = skyCv.getContext("2d");
+let W = innerWidth, H = innerHeight;
+
+const driveCv = $("driveCanvas"), dCtx = driveCv.getContext("2d");
+function resizeAll() {
+  W = skyCv.width = driveCv.width = Math.max(1, innerWidth);
+  H = skyCv.height = driveCv.height = Math.max(1, innerHeight);
+}
+addEventListener("resize", resizeAll);
+resizeAll();
+
+const BIRDS = Array.from({ length: 14 }, (_, i) => ({
+  x: Math.random() * W,
+  y: H * (0.1 + Math.random() * 0.42),
+  vx: 1.3 + Math.random() * 1.4,
+  vy: (Math.random() - 0.5) * 0.4,
+  wing: Math.random() * Math.PI * 2,
+  flap: 0.14 + Math.random() * 0.08,
+  size: 7 + Math.random() * 7,
+  targetX: null,
+  targetY: null,
+  passTimer: 0
+}));
+
+// Click / tap anywhere to summon birds to fly past that spot
+function callBirds(x, y) {
+  BIRDS.forEach((b, i) => {
+    b.targetX = x + (Math.random() - 0.5) * 90;
+    b.targetY = y + (Math.random() - 0.5) * 55;
+    b.passTimer = 110 + (i % 5) * 18;
+  });
+}
+
+document.addEventListener("pointerdown", e => {
+  if (e.target.closest(".dock, .list, .hud, .steer-pad, .start")) return;
+  callBirds(e.clientX, e.clientY);
+});
+
+const PETALS = Array.from({ length: 28 }, () => ({
+  x: Math.random() * W,
+  y: Math.random() * H,
+  s: 3 + Math.random() * 4.5,
+  vx: 0.6 + Math.random() * 1.1,
+  vy: 0.7 + Math.random() * 1.1,
+  r: Math.random() * Math.PI * 2,
+  vr: (Math.random() - 0.5) * 0.06,
+  a: 0.45 + Math.random() * 0.45
+}));
+
+function drawBird(ctx, b) {
+  const flapY = Math.sin(b.wing) * (b.size * 0.65);
+  const angle = Math.atan2(b.vy, b.vx) * 0.35;
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  ctx.rotate(angle);
+  ctx.strokeStyle = "rgba(28, 14, 28, 0.85)";
+  ctx.lineWidth = Math.max(1.6, b.size * 0.19);
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(-b.size, flapY);
+  ctx.quadraticCurveTo(-b.size * 0.4, -b.size * 0.25, 0, 0);
+  ctx.quadraticCurveTo(b.size * 0.4, -b.size * 0.25, b.size, flapY);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function renderSky() {
+  skyCtx.clearRect(0, 0, W, H);
+
+  // Soft drifting sakura petals
+  skyCtx.fillStyle = "#ffb8d2";
+  for (const p of PETALS) {
+    p.x += p.vx + Math.sin(p.r) * 0.4;
+    p.y += p.vy;
+    p.r += p.vr;
+    if (p.y > H + 12) { p.y = -12; p.x = Math.random() * W; }
+    if (p.x > W + 12) { p.x = -12; }
+    skyCtx.globalAlpha = p.a;
+    skyCtx.beginPath();
+    skyCtx.ellipse(p.x, p.y, p.s, p.s * 0.52, p.r, 0, Math.PI * 2);
+    skyCtx.fill();
+  }
+  skyCtx.globalAlpha = 1;
+
+  // Birds gliding and steering toward click point
+  for (const b of BIRDS) {
+    b.wing += b.flap;
+    if (b.passTimer > 0 && b.targetX !== null) {
+      const dx = b.targetX - b.x;
+      const dy = b.targetY - b.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const speed = 3.8 + (b.size * 0.12);
+      b.vx += ((dx / dist) * speed - b.vx) * 0.08;
+      b.vy += ((dy / dist) * speed - b.vy) * 0.08;
+      b.passTimer--;
+      if (dist < 28) {
+        b.targetX = null;
+        b.targetY = null;
+        b.passTimer = 0;
+        b.vx = b.vx >= 0 ? Math.max(2.2, b.vx) : Math.min(-2.2, b.vx);
+      }
+    } else {
+      const cruiseX = 1.6 + b.size * 0.08;
+      b.vx += (cruiseX - b.vx) * 0.02;
+      b.vy += (Math.sin(b.wing * 0.25) * 0.35 - b.vy) * 0.05;
+    }
+
+    b.x += b.vx;
+    b.y += b.vy;
+
+    if (b.x > W + 60) {
+      b.x = -50;
+      b.y = H * (0.08 + Math.random() * 0.45);
+    } else if (b.x < -70) {
+      b.x = W + 50;
+    }
+    if (b.y < -40) b.y = H * 0.2;
+    if (b.y > H * 0.72) b.y = H * 0.5;
+
+    drawBird(skyCtx, b);
+  }
+}
+
+/* =========================================================
+   3. JAPAN SAKURA SUNSET DRIVE MODE
+   ========================================================= */
+let roadOffset = 0;
+let carX = 0; // -1 (left) to +1 (right)
+let steerDir = 0;
+let draggingRoad = false;
+
+function drawSakuraTree(ctx, x, baseY, scale) {
+  // Trunk
+  ctx.fillStyle = "#3a1f2d";
+  ctx.fillRect(x - 4 * scale, baseY - 46 * scale, 8 * scale, 48 * scale);
+  // Pink blossom canopy clusters
+  ctx.fillStyle = "#ff8fb8";
+  ctx.beginPath(); ctx.arc(x, baseY - 56 * scale, 26 * scale, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#ffb5d0";
+  ctx.beginPath(); ctx.arc(x - 16 * scale, baseY - 48 * scale, 18 * scale, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x + 17 * scale, baseY - 50 * scale, 19 * scale, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#ffd6e5";
+  ctx.beginPath(); ctx.arc(x + 4 * scale, baseY - 66 * scale, 14 * scale, 0, Math.PI * 2); ctx.fill();
+}
+
+function drawCar(ctx, cx, cy) {
+  const lean = steerDir * 0.08;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(lean);
+
+  // Soft ground shadow
+  ctx.fillStyle = "rgba(10, 4, 12, 0.55)";
+  ctx.beginPath();
+  ctx.ellipse(0, 26, 62, 13, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Rear body
+  const bodyGrad = ctx.createLinearGradient(0, -18, 0, 22);
+  bodyGrad.addColorStop(0, "#ffe4ec");
+  bodyGrad.addColorStop(0.55, "#c9859e");
+  bodyGrad.addColorStop(1, "#3d2233");
+  ctx.fillStyle = bodyGrad;
+  ctx.beginPath();
+  ctx.roundRect(-52, -10, 104, 30, 10);
+  ctx.fill();
+
+  // Cabin / roof
+  ctx.fillStyle = "#2b1628";
+  ctx.beginPath();
+  ctx.moveTo(-36, -10);
+  ctx.lineTo(-22, -30);
+  ctx.lineTo(22, -30);
+  ctx.lineTo(36, -10);
+  ctx.closePath();
+  ctx.fill();
+
+  // Rear window reflection
+  ctx.fillStyle = "rgba(255, 190, 143, 0.45)";
+  ctx.beginPath();
+  ctx.moveTo(-29, -12);
+  ctx.lineTo(-19, -26);
+  ctx.lineTo(19, -26);
+  ctx.lineTo(29, -12);
+  ctx.closePath();
+  ctx.fill();
+
+  // Taillights
+  ctx.fillStyle = "#ff4e73";
+  ctx.shadowColor = "#ff4e73";
+  ctx.shadowBlur = 14;
+  ctx.fillRect(-46, -2, 22, 7);
+  ctx.fillRect(24, -2, 22, 7);
+  ctx.shadowBlur = 0;
+
+  // Tires
+  ctx.fillStyle = "#120a12";
+  ctx.fillRect(-46, 16, 18, 10);
+  ctx.fillRect(28, 16, 18, 10);
+
+  ctx.restore();
+}
+
+function renderDrive() {
+  if (!driveMode) return;
+  const horizonY = H * 0.48;
+
+  // Sunset sky gradient
+  const sky = dCtx.createLinearGradient(0, 0, 0, horizonY);
+  sky.addColorStop(0, "#1d1430");
+  sky.addColorStop(0.45, "#6b2d52");
+  sky.addColorStop(0.82, "#d86c72");
+  sky.addColorStop(1, "#ffbe8f");
+  dCtx.fillStyle = sky;
+  dCtx.fillRect(0, 0, W, horizonY);
+
+  // Glowing Japanese setting sun
+  const sunX = W * 0.5;
+  const sunY = horizonY - Math.min(W, H) * 0.04;
+  const sunR = Math.min(W, H) * 0.14;
+  const sunGlow = dCtx.createRadialGradient(sunX, sunY, sunR * 0.2, sunX, sunY, sunR * 2.2);
+  sunGlow.addColorStop(0, "rgba(255, 232, 175, 0.95)");
+  sunGlow.addColorStop(0.4, "rgba(255, 166, 145, 0.55)");
+  sunGlow.addColorStop(1, "rgba(255, 120, 140, 0)");
+  dCtx.fillStyle = sunGlow;
+  dCtx.beginPath();
+  dCtx.arc(sunX, sunY, sunR * 2.2, 0, Math.PI * 2);
+  dCtx.fill();
+
+  dCtx.fillStyle = "#ffe6b5";
+  dCtx.beginPath();
+  dCtx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
+  dCtx.fill();
+
+  // Distant Mount Fuji / hills silhouette
+  dCtx.fillStyle = "#3a1e38";
+  dCtx.beginPath();
+  dCtx.moveTo(0, horizonY);
+  dCtx.lineTo(W * 0.18, horizonY - H * 0.09);
+  dCtx.lineTo(W * 0.34, horizonY - H * 0.04);
+  dCtx.lineTo(W * 0.5, horizonY - H * 0.13);
+  dCtx.lineTo(W * 0.66, horizonY - H * 0.04);
+  dCtx.lineTo(W * 0.84, horizonY - H * 0.08);
+  dCtx.lineTo(W, horizonY);
+  dCtx.closePath();
+  dCtx.fill();
+
+  // Ground (warm dusk meadow)
+  const ground = dCtx.createLinearGradient(0, horizonY, 0, H);
+  ground.addColorStop(0, "#4c263f");
+  ground.addColorStop(1, "#1e101d");
+  dCtx.fillStyle = ground;
+  dCtx.fillRect(0, horizonY, W, H - horizonY);
+
+  // Perspective highway
+  roadOffset = (roadOffset + 0.032) % 1;
+  const topW = W * 0.08;
+  const botW = W * 0.92;
+  dCtx.fillStyle = "#261c2a";
+  dCtx.beginPath();
+  dCtx.moveTo(W * 0.5 - topW * 0.5, horizonY);
+  dCtx.lineTo(W * 0.5 + topW * 0.5, horizonY);
+  dCtx.lineTo(W * 0.5 + botW * 0.5, H);
+  dCtx.lineTo(W * 0.5 - botW * 0.5, H);
+  dCtx.closePath();
+  dCtx.fill();
+
+  // Road edge glow lines
+  dCtx.strokeStyle = "rgba(255, 190, 210, 0.55)";
+  dCtx.lineWidth = 3;
+  dCtx.beginPath();
+  dCtx.moveTo(W * 0.5 - topW * 0.5, horizonY);
+  dCtx.lineTo(W * 0.5 - botW * 0.5, H);
+  dCtx.moveTo(W * 0.5 + topW * 0.5, horizonY);
+  dCtx.lineTo(W * 0.5 + botW * 0.5, H);
+  dCtx.stroke();
+
+  // Moving center lane dashes
+  dCtx.strokeStyle = "#ffd6a5";
+  for (let i = 0; i < 10; i++) {
+    const z1 = ((i + roadOffset) / 10);
+    const z2 = Math.min(1, z1 + 0.045);
+    const p1 = z1 * z1;
+    const p2 = z2 * z2;
+    dCtx.lineWidth = 1.5 + p1 * 4;
+    dCtx.beginPath();
+    dCtx.moveTo(W * 0.5, horizonY + p1 * (H - horizonY));
+    dCtx.lineTo(W * 0.5, horizonY + p2 * (H - horizonY));
+    dCtx.stroke();
+  }
+
+  // Pink sakura trees lining both sides (moving toward camera)
+  const treeCount = 8;
+  for (let i = 0; i < treeCount; i++) {
+    const z = ((i + roadOffset) / treeCount);
+    const p = z * z;
+    const y = horizonY + p * (H - horizonY + 80);
+    const roadHalf = (topW + (botW - topW) * p) * 0.5;
+    const scale = 0.25 + p * 1.95;
+    const offset = 38 * scale;
+    drawSakuraTree(dCtx, W * 0.5 - roadHalf - offset, y, scale);
+    drawSakuraTree(dCtx, W * 0.5 + roadHalf + offset, y, scale);
+  }
+
+  // Smooth steering
+  carX += steerDir * 0.04;
+  carX = Math.max(-0.78, Math.min(0.78, carX));
+  const carScreenX = W * 0.5 + carX * (botW * 0.34);
+  const carScreenY = H - Math.max(192, H * 0.24);
+  drawCar(dCtx, carScreenX, carScreenY);
+}
+
+// Main animation loop
+(function animate() {
+  renderDrive();
+  renderSky();
+  requestAnimationFrame(animate);
+})();
+
+/* =========================================================
+   4. AUDIO PLAYER & CONTROLS
+   ========================================================= */
+function load(i, play = true) {
+  ti = (i + TRACKS.length) % TRACKS.length;
+  const t = TRACKS[ti];
+  au.src = t.url;
+  au.load();
+  $("tt").textContent = t.title;
+  $("ta").textContent = `${t.artist} · ${ti + 1} / ${TRACKS.length}`;
+  $("ct").textContent = "0:00";
+  $("dt").textContent = "0:00";
+  $("seek").value = 0;
+  document.querySelectorAll(".it").forEach((e, k) => e.classList.toggle("cur", k === ti));
+  if (play) au.play().catch(() => status("Tap play to start"));
+  if ("mediaSession" in navigator) {
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: t.title, artist: t.artist, album: "Sakura Horizon"
+      });
+    } catch (e) {}
+  }
+}
+
+function next() {
+  if (shuffle && TRACKS.length > 1) {
+    let r;
+    do r = Math.floor(Math.random() * TRACKS.length); while (r === ti);
+    load(r);
+  } else {
+    load(ti + 1);
+  }
+}
+const prev = () => au.currentTime > 4 ? au.currentTime = 0 : load(ti - 1);
+
+TRACKS.forEach((t, i) => {
+  const d = document.createElement("div");
+  d.className = "it";
+  d.innerHTML = `<b>${i + 1}</b><div>${t.title}<small>${t.artist}</small></div>`;
+  d.onclick = () => { load(i); $("list").classList.remove("open"); };
+  $("list").appendChild(d);
+});
+
+$("go").onclick = () => {
+  started = true;
+  $("start").classList.add("h");
+  showVideoFirst();
+  load(0, true);
+};
+
+$("play").onclick = () => au.paused ? au.play().catch(() => status("Tap again to play")) : au.pause();
+$("next").onclick = next;
+$("prev").onclick = prev;
+$("b10").onclick = () => au.currentTime = Math.max(0, au.currentTime - 10);
+$("f10").onclick = () => au.currentTime = Math.min(au.duration || 0, au.currentTime + 10);
+$("shuf").onclick = e => {
+  shuffle = !shuffle;
+  e.currentTarget.classList.toggle("on", shuffle);
+  status(shuffle ? "Shuffle ON" : "Shuffle OFF", 1200);
+};
+$("mute").onclick = () => {
+  au.muted = !au.muted;
+  $("muteUse").setAttribute("href", au.muted ? "#i-mute" : "#i-vol");
+};
+$("menu").onclick = () => $("list").classList.toggle("open");
+
+// Drive Mode toggle
+$("driveBtn").onclick = () => {
+  driveMode = !driveMode;
+  document.body.classList.toggle("drive-mode", driveMode);
+  $("driveBtn").classList.toggle("on", driveMode);
+  updateBadge();
+  status(driveMode ? "Sakura Drive Mode — Use arrows or drag" : "Ambient Video Mode", 1800);
+};
+
+// Steering controls (touch/pointer + keyboard)
+const bindSteer = (id, dir) => {
+  const el = $(id);
+  const start = e => { e.preventDefault(); steerDir = dir; };
+  const stop = () => { if (steerDir === dir) steerDir = 0; };
+  el.addEventListener("pointerdown", start);
+  addEventListener("pointerup", stop);
+  addEventListener("pointercancel", stop);
+  el.addEventListener("pointerleave", stop);
+};
+bindSteer("steerLeft", -1);
+bindSteer("steerRight", 1);
+
+driveCv.addEventListener("pointerdown", e => { draggingRoad = true; steerDir = e.clientX < W / 2 ? -1 : 1; });
+driveCv.addEventListener("pointermove", e => { if (draggingRoad) steerDir = e.clientX < W / 2 ? -1 : 1; });
+addEventListener("pointerup", () => { draggingRoad = false; steerDir = 0; });
+
+$("seek").addEventListener("pointerdown", () => { seeking = true; });
+$("seek").addEventListener("pointerup", () => { seeking = false; });
+$("seek").oninput = e => {
+  if (isFinite(au.duration) && au.duration > 0) au.currentTime = e.target.value / 1000 * au.duration;
+};
+
+au.oncanplay = () => { afail = 0; };
+au.onplay = () => { $("playUse").setAttribute("href", "#i-pause"); dock.classList.add("playing"); afail = 0; };
+au.onpause = () => { $("playUse").setAttribute("href", "#i-play"); dock.classList.remove("playing"); };
+au.ontimeupdate = () => {
+  $("ct").textContent = fmt(au.currentTime);
+  if (isFinite(au.duration) && au.duration > 0) {
+    $("dt").textContent = fmt(au.duration);
+    if (!seeking) $("seek").value = au.currentTime / au.duration * 1000;
+  }
+};
+au.onended = next;
+au.onerror = () => {
+  if (!au.src) return;
+  afail++;
+  if (afail < 4) { status("Track unavailable — skipping"); setTimeout(next, 600); }
+  else status("Audio can't load. Check connection.", 4000);
+};
+
+addEventListener("keydown", e => {
+  if (e.code === "Space") { e.preventDefault(); $("play").click(); }
+  if (e.code === "ArrowLeft") {
+    if (driveMode) steerDir = -1;
+    else $("b10").click();
+  }
+  if (e.code === "ArrowRight") {
+    if (driveMode) steerDir = 1;
+    else $("f10").click();
+  }
+  if (e.code === "KeyN") next();
+  if (e.code === "KeyP") prev();
+});
+addEventListener("keyup", e => {
+  if (e.code === "ArrowLeft" || e.code === "ArrowRight") steerDir = 0;
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && started && !driveMode) vids[slot].play().catch(() => {});
+});
+
+if ("mediaSession" in navigator) {
+  try {
+    const m = navigator.mediaSession;
+    m.setActionHandler("play", () => au.play());
+    m.setActionHandler("pause", () => au.pause());
+    m.setActionHandler("previoustrack", prev);
+    m.setActionHandler("nexttrack", next);
+    m.setActionHandler("seekbackward", () => $("b10").click());
+    m.setActionHandler("seekforward", () => $("f10").click());
+  } catch (e) {}
+}
+
+$("tt").textContent = TRACKS[0].title;
+$("ta").textContent = `${TRACKS[0].artist} · 1 / ${TRACKS.length}`;
+</script>
+</body>
+</html>
